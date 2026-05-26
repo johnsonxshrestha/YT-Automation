@@ -1,0 +1,11 @@
+# Google OAuth credentials — never commit these
+client_secret*.json
+
+# Processed file tracking
+.processed/
+
+# macOS
+.DS_Store
+
+# Claude Code settings
+.claude/

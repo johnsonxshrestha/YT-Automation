@@ -1,0 +1,185 @@
+{
+  "name": "YT Video Auto-Upload",
+  "description": "",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cb5e8d65-4dcf-4207-b19d-39d22d1b75f5",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Watch Upload Folder",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        300
+      ],
+      "webhookId": "cb5e8d65-4dcf-4207-b19d-39d22d1b75f5"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst filePath = body.filePath || '';\nconst fileName = body.fileName || filePath.split('/').pop() || '';\nconst nameWithoutExt = fileName.replace(/\\.[^.]+$/, '');\nconst isShort = nameWithoutExt.toLowerCase().startsWith('crazy-kills');\nconst match = nameWithoutExt.match(/(\\d+)$/);\nconst serialNumber = match ? parseInt(match[1]) : 1;\nlet title, description, tags;\nif (isShort) {\n  title = `Crazy Kills #${serialNumber} #Shorts`;\n  description = `Insane kills #${serialNumber}!\\n\\n#Shorts #Gaming`;\n  tags = ['shorts','gaming','crazy kills','fps'];\n} else {\n  title = `Gameplay #${serialNumber}`;\n  description = `Gameplay #${serialNumber}.\\n\\n#Gaming #FPS`;\n  tags = ['gaming','gameplay','fps'];\n}\nreturn [{json:{filePath,fileName,isShort,serialNumber,title,description,tags,uploadedAt:new Date().toISOString(),status:'draft'}}];"
+      },
+      "id": "node-parse-file",
+      "name": "Parse Filename",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "filePath": "={{ $json.filePath }}"
+      },
+      "id": "node-read-file",
+      "name": "Read Video File",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $(\"Parse Filename\").first().json.title }}",
+        "categoryId": "20",
+        "options": {
+          "description": "={{ $(\"Parse Filename\").first().json.description }}",
+          "privacyStatus": "private",
+          "tags": "={{ $(\"Parse Filename\").first().json.tags.join(\",\") }}"
+        }
+      },
+      "id": "node-youtube-upload",
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        760,
+        300
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ytData = $input.first().json;\nconst parsed = $(\"Parse Filename\").first().json;\n\n// n8n YouTube upload node returns 'uploadId' which is actually the video ID\nconst videoId = ytData.uploadId || ytData.id || '';\n\nreturn [{json: {\n  'Video ID': videoId,\n  'Title': parsed.title,\n  'Type': parsed.isShort ? 'Short' : 'Regular',\n  'Serial': parsed.serialNumber,\n  'Status': 'draft',\n  'Uploaded At': parsed.uploadedAt,\n  'File Name': parsed.fileName,\n  'YouTube URL': `https://youtube.com/watch?v=${videoId}`\n}}];"
+      },
+      "id": "node-prepare-record",
+      "name": "Prepare Airtable Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "YOUR_AIRTABLE_BASE_ID",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "YOUR_AIRTABLE_TABLE_ID",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "node-airtable-save",
+      "name": "Save to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Watch Upload Folder": {
+      "main": [
+        [
+          {
+            "node": "Parse Filename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Filename": {
+      "main": [
+        [
+          {
+            "node": "Read Video File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Video File": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to YouTube": {
+      "main": [
+        [
+          {
+            "node": "Prepare Airtable Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Airtable Record": {
+      "main": [
+        [
+          {
+            "node": "Save to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "tags": []
+}

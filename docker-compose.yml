@@ -1,0 +1,37 @@
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Basic config
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678
+
+      # Enable the n8n REST API (needed for credential setup script)
+      - N8N_PUBLIC_API_DISABLED=false
+
+      # Allow local file access for video uploads
+      - N8N_RUNNERS_ENABLED=true
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+
+      # Timezone
+      - GENERIC_TIMEZONE=America/New_York
+      - TZ=America/New_York
+
+      # Allow access via Safari / plain HTTP on localhost
+      - N8N_SECURE_COOKIE=false
+
+    volumes:
+      # Persistent n8n data (workflows, credentials, settings)
+      - n8n_data:/home/node/.n8n
+      # Shared folder for video files (watch-folder.sh copies here)
+      - yt_uploads:/home/node/.n8n-files
+
+volumes:
+  n8n_data:
+  yt_uploads:
